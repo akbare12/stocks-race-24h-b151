@@ -117,8 +117,9 @@ await runBars({
       }
     }
 
-    // Sleeve entry at bar 13, retried only while a leg is still unfilled.
-    if (bar >= 13 && bar < 1411) {
+    // Sleeve entry at bar 13; a rejected leg is retried for 60 bars only,
+    // never bought late in the window at an unplanned price.
+    if (bar >= 13 && bar <= 73) {
       const sleeve: [string, bigint][] = [
         ['TSLAX', 352_000_000n],
         ['QQQX', 272_000_000n],
@@ -150,11 +151,13 @@ await runBars({
     }
 
     // Pacer: flip a small SPYX position every 45 bars from bar 120
-    // until 26 orders have filled.
-    if (bar >= 120 && filledTrades < 26 && (bar - 120) % 45 === 0) {
+    // until 26 orders have filled, then sell any pacer leg still held.
+    if (bar >= 120 && (bar - 120) % 45 === 0) {
       const spyQty = state.positions.get('SPYX')?.qty ?? 0n;
       if (spyQty > 0n) sellFull('SPYX');
-      else if (!pendingKind('pacer', 'SPYX')) buy('SPYX', 6_000_000n, 'pacer');
+      else if (filledTrades < 26 && !pendingKind('pacer', 'SPYX')) {
+        buy('SPYX', 6_000_000n, 'pacer');
+      }
     }
 
     return orders;
